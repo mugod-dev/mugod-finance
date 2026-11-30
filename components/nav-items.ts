@@ -1,0 +1,31 @@
+import {
+  BarChart3,
+  Bot,
+  CalendarDays,
+  CreditCard,
+  Home,
+  Landmark,
+  List,
+  PiggyBank,
+  Settings,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+
+export const NAV = [
+  { href: "/", label: "Início", icon: Home },
+  { href: "/extrato", label: "Extrato", icon: List },
+  { href: "/receitas", label: "Receitas", icon: TrendingUp },
+  { href: "/contas", label: "Contas", icon: Landmark },
+  { href: "/cartoes", label: "Cartões", icon: CreditCard },
+  { href: "/caixinha", label: "Caixinha", icon: PiggyBank },
+  { href: "/metas", label: "Metas", icon: Target },
+  { href: "/orcamento", label: "Orçamento", icon: Wallet },
+  { href: "/disciplina", label: "Disciplina", icon: ShieldCheck },
+  { href: "/calendario", label: "Calendário", icon: CalendarDays },
+  { href: "/relatorios", label: "Relatórios", icon: BarChart3 },
+  { href: "/assistente", label: "Assistente", icon: Bot },
+  { href: "/configuracoes", label: "Configurações", icon: Settings },
+] as const;
