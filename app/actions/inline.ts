@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { InputError, fromDbError, run } from "@/lib/action-core";
 import { InlineError, parseInline } from "@/lib/inline";
 import { getSnapshot } from "@/lib/data";
+import { invoiceDates } from "@/lib/finance/cards";
+import { todayISO } from "@/lib/finance/dates";
 import type { ActionResult } from "@/lib/action-types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -73,7 +75,37 @@ export async function updateField(_prev: ActionResult | null, fd: FormData): Pro
       return { ok: true, message: "Salvo." };
     }
 
+    if (entity === "invoice_total") {
+      const competence = String(fd.get("competence") ?? "");
+      if (!/^\d{4}-\d{2}-01$/.test(competence)) throw new InputError("value", "Fatura inválida.");
+      const { data: card } = await supabase.from("cards").select("closing_day, due_day").eq("id", id).single();
+      if (!card) return { ok: false, message: "Cartão não encontrado." };
+      const d = invoiceDates(competence, card.closing_day, card.due_day);
+      const { error } = await supabase.rpc("set_invoice_total", {
+        p_card_id: id,
+        p_competence: d.competence,
+        p_closing_date: d.closing_date,
+        p_due_date: d.due_date,
+        p_target_cents: value,
+      });
+      if (error) return fromDbError(error);
+      return { ok: true, message: "Total da fatura corrigido (ajuste registrado)." };
+    }
+
     if (entity === "cards" && field === "limit_cents" && value === null) throw new InputError("value", "Informe o limite.");
+
+    if (entity === "cards" && (field === "closing_day" || field === "due_day")) {
+      const { data: card, error } = await supabase.from("cards").update({ [field]: value }).eq("id", id).select("closing_day, due_day").single();
+      if (error) return fromDbError(error);
+      // Faturas abertas e futuras passam a usar o novo dia; as já fechadas ficam como estão.
+      const { data: open } = await supabase.from("invoices").select("id, competence").eq("card_id", id).gt("closing_date", todayISO());
+      for (const inv of open ?? []) {
+        const d = invoiceDates(inv.competence, card.closing_day, card.due_day);
+        const { error: e2 } = await supabase.from("invoices").update({ closing_date: d.closing_date, due_date: d.due_date }).eq("id", inv.id);
+        if (e2) return fromDbError(e2);
+      }
+      return { ok: true, message: `Salvo. ${open?.length ?? 0} fatura(s) aberta(s) ou futura(s) atualizada(s).` };
+    }
 
     const { error, count } = await supabase.from(entity).update({ [field]: value }, { count: "exact" }).eq("id", id);
     if (error) return fromDbError(error);

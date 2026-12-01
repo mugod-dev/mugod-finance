@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { InputError, bool, date, fromDbError, int, money, oneOf, run, str, uuid } from "@/lib/action-core";
-import { invoiceDates } from "@/lib/finance/cards";
+import { buildInstallmentPlan, invoiceDates } from "@/lib/finance/cards";
 import type { ActionResult } from "@/lib/action-types";
 
 export async function payInvoice(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
@@ -99,5 +99,37 @@ export async function saveCard(_prev: ActionResult | null, fd: FormData): Promis
     const { error } = id ? await supabase.from("cards").update(row).eq("id", id) : await supabase.from("cards").insert(row);
     if (error) return fromDbError(error);
     return { ok: true, message: id ? "Cartão atualizado. Faturas já criadas mantêm suas datas." : "Cartão criado." };
+  });
+}
+
+export async function updateCardPurchase(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const id = uuid(fd, "id", { required: true })!;
+    const amount = money(fd, "amount", { required: true })!;
+    const installments = int(fd, "installments", 1, 48, { required: true, label: "as parcelas" })!;
+    if (amount < installments) throw new InputError("installments", "Valor pequeno demais para tantas parcelas.");
+    const purchasedOn = date(fd, "purchased_on")!;
+    const supabase = await createClient();
+    const { data: p } = await supabase.from("card_purchases").select("card_id, cards(closing_day, due_day)").eq("id", id).single();
+    const card = (p as unknown as { cards: { closing_day: number; due_day: number } } | null)?.cards;
+    if (!card) return { ok: false, message: "Compra não encontrada." };
+    const first = str(fd, "first_competence");
+    const plan = buildInstallmentPlan({
+      totalCents: amount,
+      installments,
+      purchasedOn,
+      closingDay: card.closing_day,
+      dueDay: card.due_day,
+      firstCompetence: first && /^\d{4}-\d{2}$/.test(first) ? `${first}-01` : null,
+    });
+    const { error } = await supabase.rpc("update_card_purchase", {
+      p_purchase_id: id,
+      p_purchased_on: purchasedOn,
+      p_total_cents: amount,
+      p_installments: plan,
+      p_allow_closed: bool(fd, "allow_closed"),
+    });
+    if (error) return fromDbError(error);
+    return { ok: true, message: "Compra corrigida. Parcelas e faturas recalculadas." };
   });
 }

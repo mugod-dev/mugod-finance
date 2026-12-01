@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AdjustmentForm, CardForm, DeleteAdjustment, PayInvoiceForm, PurchaseActions } from "../card-forms";
+import { AdjustmentForm, CardForm, DeleteAdjustment, DeletePayment, PayInvoiceForm, PurchaseActions } from "../card-forms";
+import { InlineEdit } from "@/components/inline-edit";
+import { centsToInput } from "@/lib/finance/money";
 import { Badge, Card, CardTitle, Empty, Money, PageHeader, Stat } from "@/components/ui";
 import { getSnapshot } from "@/lib/data";
 import { formatDate, formatMonth, formatMonthTitle } from "@/lib/finance/dates";
@@ -64,7 +66,23 @@ export default async function CartaoPage({ params }: { params: Promise<{ id: str
           <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
         </div>
         <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
-          <div><dt className="text-xs text-muted">Total</dt><dd><Money cents={invoiceTotal(inv)} /></dd></div>
+          <div>
+            <dt className="text-xs text-muted">Total</dt>
+            <dd>
+              <InlineEdit
+                entity="invoice_total"
+                id={id}
+                field="total_cents"
+                type="money"
+                prefix="R$"
+                extra={{ competence: inv.competence }}
+                value={centsToInput(invoiceTotal(inv))}
+                display={<Money cents={invoiceTotal(inv)} />}
+                label={`total da fatura de ${formatMonth(inv.competence)}`}
+                className="w-32"
+              />
+            </dd>
+          </div>
           <div><dt className="text-xs text-muted">Pago</dt><dd><Money cents={inv.paid_cents} /></dd></div>
           <div><dt className="text-xs text-muted">{outstanding < 0 ? "Crédito" : "Em aberto"}</dt><dd className="font-semibold"><Money cents={Math.abs(outstanding)} tone={outstanding < 0 ? "pos" : undefined} /></dd></div>
         </dl>
@@ -93,19 +111,22 @@ export default async function CartaoPage({ params }: { params: Promise<{ id: str
               {adj.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2">
                   <span>
-                    {{ refund: "Estorno", credit: "Crédito", interest: "Juros", fee: "Tarifa", opening: "Saldo inicial" }[a.kind]}
+                    {{ refund: "Estorno", credit: "Crédito", interest: "Juros", fee: "Tarifa", opening: "Saldo inicial", adjust_up: "Ajuste (+)", adjust_down: "Ajuste (−)" }[a.kind]}
                     {a.description ? ` · ${a.description}` : ""}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Money cents={a.kind === "refund" || a.kind === "credit" ? -a.amount_cents : a.amount_cents} tone={a.kind === "refund" || a.kind === "credit" ? "pos" : undefined} />
+                    <Money cents={["refund", "credit", "adjust_down"].includes(a.kind) ? -a.amount_cents : a.amount_cents} tone={["refund", "credit", "adjust_down"].includes(a.kind) ? "pos" : undefined} />
                     <DeleteAdjustment id={a.id} />
                   </span>
                 </li>
               ))}
               {pays.map((t) => (
-                <li key={t!.id} className="flex justify-between gap-3 py-2 text-pos">
-                  <span>Pagamento {formatDate(t!.occurred_on)} <span className="text-xs text-muted">(exclua pelo Extrato)</span></span>
-                  <Money cents={-t!.amount_cents} tone="pos" />
+                <li key={t!.id} className="flex items-center justify-between gap-3 py-2 text-pos">
+                  <span>Pagamento {formatDate(t!.occurred_on)}</span>
+                  <span className="flex items-center gap-1">
+                    <Money cents={-t!.amount_cents} tone="pos" />
+                    <DeletePayment id={t!.id} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -153,7 +174,7 @@ export default async function CartaoPage({ params }: { params: Promise<{ id: str
                     </p>
                   </div>
                   <Money cents={p.total_cents} />
-                  <PurchaseActions purchaseId={p.id} cardId={id} installments={inst.map((x) => ({ id: x.id!, idx: x.idx, competence: x.competence }))} />
+                  <PurchaseActions purchase={p} cardId={id} installments={inst.map((x) => ({ id: x.id!, idx: x.idx, competence: x.competence }))} />
                 </li>
               );
             })}

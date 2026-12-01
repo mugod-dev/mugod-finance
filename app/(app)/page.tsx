@@ -7,6 +7,7 @@ import {
   CreditCard,
   Landmark,
   ListChecks,
+  Pencil,
   PieChart,
   PiggyBank,
   Plus,
@@ -21,10 +22,10 @@ import { OpenQuickAdd } from "@/components/nav";
 import { Kpi, Section } from "@/components/section";
 import { TxEditor } from "@/components/tx-editor";
 import { Badge, Empty, Money, Progress, cn } from "@/components/ui";
-import { PayInvoiceForm } from "./cartoes/card-forms";
+import { PayInvoiceForm, PurchaseActions } from "./cartoes/card-forms";
 import { getSnapshot } from "@/lib/data";
 import { addMonths, formatDate, formatMonth, formatMonthTitle, monthEnd } from "@/lib/finance/dates";
-import { invoiceOutstanding } from "@/lib/finance/cards";
+import { invoiceOutstanding, invoiceTotal } from "@/lib/finance/cards";
 import { centsToInput, formatMoney, sum } from "@/lib/finance/money";
 import { cardCharges, computeOverview } from "@/lib/finance/overview";
 import { competenceExpenses, incomeReceived } from "@/lib/finance/ledger";
@@ -198,7 +199,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Empty title="Nenhum cartão" />
           ) : (
             <ul className="flex flex-col gap-3">
-              {o.cards.map(({ card, position, current, closedUnpaid }) => {
+              {o.cards.map(({ card, position, current, closedUnpaid, openCompetence }) => {
                 const toPay = closedUnpaid[0] ?? (current && invoiceOutstanding(current) > 0 ? current : null);
                 const used = card.limit_cents > 0 ? position.debtCents / card.limit_cents : 0;
                 return (
@@ -225,8 +226,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     </div>
                     <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                       <div>
-                        <dt className="text-xs text-muted">Fatura atual</dt>
-                        <dd className="font-semibold"><Money cents={current ? invoiceOutstanding(current) : 0} /></dd>
+                        <dt className="text-xs text-muted">Fatura atual (total)</dt>
+                        <dd className="font-semibold">
+                          <InlineEdit
+                            entity="invoice_total"
+                            id={card.id}
+                            field="total_cents"
+                            type="money"
+                            prefix="R$"
+                            extra={{ competence: openCompetence }}
+                            value={centsToInput(current ? invoiceTotal(current) : 0)}
+                            display={<Money cents={current ? invoiceTotal(current) : 0} />}
+                            label={`total da fatura atual do ${card.name}`}
+                            className="w-32"
+                          />
+                        </dd>
+                        {current && current.paid_cents > 0 && <dd className="text-xs text-muted">em aberto {formatMoney(invoiceOutstanding(current))}</dd>}
                       </div>
                       <div>
                         <dt className="text-xs text-muted">{closedUnpaid.length ? "Fechada a pagar" : "Dívida total"}</dt>
@@ -481,13 +496,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                         <InlineEdit entity="card_purchases" id={p.id} field="classification" type="select" options={CLASS_OPTIONS} value={p.classification} display={CLASS_LABEL[p.classification]} label="classificação da compra" />
                       </td>
                       <td className="py-1.5 pr-2 text-muted">{cardLabel(cardName.get(p.card_id) ?? "")}{p.installments_count > 1 ? ` · ${p.installments_count}x` : ""}</td>
-                      <td className="py-1.5 text-right" title="Para mudar o valor, exclua a compra na página do cartão e lance de novo.">
+                      <td className="py-1.5 text-right" title="Para mudar valor ou parcelas, use o lápis ao lado.">
                         <Money cents={-p.total_cents} className="font-medium" />
                       </td>
                       <td className="py-1.5 text-right">
-                        <Link href={`/cartoes/${p.card_id}#compra-${p.id}`} className="inline-grid size-9 place-items-center rounded-lg text-xs text-info hover:bg-surface-2" aria-label="Abrir compra no cartão">
-                          <CreditCard className="size-4" aria-hidden />
-                        </Link>
+                        <PurchaseActions
+                          purchase={p}
+                          cardId={p.card_id}
+                          installments={s.installments.filter((x) => x.purchase_id === p.id).sort((a, b) => a.idx - b.idx).map((x) => ({ id: x.id!, idx: x.idx, competence: x.competence }))}
+                          trigger={
+                            <button type="button" className="inline-grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={`Editar compra ${p.description ?? ""}`}>
+                              <Pencil className="size-4" aria-hidden />
+                            </button>
+                          }
+                        />
                       </td>
                     </tr>
                   );

@@ -6,6 +6,8 @@ import { formatMoney, parseMoney } from "./money";
 import type { Overview } from "./overview";
 
 export const SUGGESTIONS = [
+  "Qual é o meu saldo?",
+  "Me dá um resumo do mês",
   "Quanto posso gastar hoje?",
   "Qual é meu dinheiro livre?",
   "Como está minha meta do mês?",
@@ -44,6 +46,19 @@ export function answer(question: string, s: Snapshot, o: Overview): string {
     });
     const verdict = { ok: "Cabe.", alert: "Atenção.", avoid: "Melhor não agora.", wait: "Espere antes de decidir." }[r.recommendation];
     return `${verdict} Considerando como não essencial e à vista: seu dinheiro livre passaria de ${formatMoney(o.free.freeMoneyCents)} para ${formatMoney(r.freeMoneyAfterCents)}. ${r.reasons.join(" ")}`;
+  }
+  if (has("resumo")) {
+    return [
+      `Resumo do mês: recebido ${formatMoney(o.incomeMonth)}, gastos ${formatMoney(o.expensesCompetence)} (por competência).`,
+      `Saldo nas contas ${formatMoney(o.liquid)} · caixinha ${formatMoney(o.savingsBalance)} · dívida no cartão ${formatMoney(o.debt)}.`,
+      `Dinheiro livre ${formatMoney(o.free.freeMoneyCents)} (${formatMoney(o.free.dailyBudgetCents)}/dia). Aportes no mês ${formatMoney(o.netContrib)} de ${formatMoney(s.settings.goal_min_cents)}.`,
+    ].join(" ");
+  }
+  if (has("saldo") && !has("livre", "fatura", "caixinha")) {
+    const lines = s.accounts
+      .filter((a) => a.active)
+      .map((a) => `${a.name}: ${formatMoney(s.balances.get(a.id) ?? 0)}`);
+    return `Saldos — ${lines.join(" · ")}. Total nas contas (sem caixinha): ${formatMoney(o.liquid)}.`;
   }
   if (has("gastar hoje", "por dia", "orcamento diario", "diario")) {
     return `Você pode gastar ${formatMoney(o.free.dailyBudgetCents)} por dia até ${formatDate(o.free.horizonEnd)} (${o.free.daysRemaining} dias). No cenário da meta ideal: ${formatMoney(o.free.ideal.dailyBudgetCents)}/dia.`;

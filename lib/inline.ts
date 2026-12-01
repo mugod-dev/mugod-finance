@@ -5,7 +5,7 @@ import { parseMoney } from "./finance/money";
  * Campos que podem ser editados direto no dashboard. Qualquer coisa fora desta lista é recusada.
  * A validação aqui é pura (testada); o banco ainda aplica as próprias regras e o RLS.
  */
-export type InlineKind = "money" | "money_nullable" | "money_signed" | "text" | "text_nullable" | "date" | "day" | "uuid_nullable" | "uuid" | "classification" | "percent" | "cdi";
+export type InlineKind = "money" | "money_zero" | "money_nullable" | "money_signed" | "text" | "text_nullable" | "date" | "day" | "uuid_nullable" | "uuid" | "classification" | "percent" | "cdi";
 
 export const INLINE_FIELDS: Record<string, Record<string, InlineKind>> = {
   accounts: { name: "text" },
@@ -25,6 +25,7 @@ export const INLINE_FIELDS: Record<string, Record<string, InlineKind>> = {
   income_sources: { monthly_target_cents: "money_nullable", name: "text" },
   savings_config: { cdi_percent: "cdi" },
   budgets: { limit_cents: "money_nullable" },
+  invoice_total: { total_cents: "money_zero" },
 };
 
 export class InlineError extends Error {}
@@ -37,6 +38,7 @@ export function parseInline(entity: string, field: string, raw: string): string 
   const v = raw.trim();
   switch (kind) {
     case "money":
+    case "money_zero":
     case "money_nullable":
     case "money_signed": {
       if (v === "") {

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSnapshot } from "../data";
-import { buildInstallmentPlan } from "../finance/cards";
+import { buildInstallmentPlan, currentOpenCompetence, invoiceOutstanding } from "../finance/cards";
 import { formatDate } from "../finance/dates";
 import { formatMoney } from "../finance/money";
 import { answer } from "../finance/assistant";
@@ -66,6 +66,68 @@ export async function handleMessage(admin: SupabaseClient, chatId: number, messa
   switch (intent.type) {
     case "link":
       return "Este chat já está conectado.";
+    case "statement": {
+      const items = [
+        ...s.transactions.map((t) => ({
+          date: t.occurred_on,
+          text: `${t.description || t.kind}`,
+          cents: t.kind === "income" || t.kind === "refund" || t.kind === "yield" ? t.amount_cents : t.kind === "transfer" ? 0 : -t.amount_cents,
+          planned: t.status === "planned",
+          created: t.id,
+        })),
+        ...s.purchases.map((p) => ({ date: p.purchased_on, text: `💳 ${p.description || "Compra no cartão"}${p.installments_count > 1 ? ` (${p.installments_count}x)` : ""}`, cents: -p.total_cents, planned: false, created: p.id })),
+      ]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, 10);
+      if (!items.length) return "Nenhum lançamento ainda.";
+      return ["Últimos lançamentos:", ...items.map((i) => `${formatDate(i.date).slice(0, 5)} ${i.cents === 0 ? "↔" : i.cents > 0 ? "+" : "−"}${formatMoney(Math.abs(i.cents)).replace("R$\u00a0", "")} ${i.text.slice(0, 40)}${i.planned ? " (previsto)" : ""}`)].join("\n");
+    }
+    case "pay_invoice": {
+      const card = s.cards.find((c) => c.id === intent.cardId)!;
+      const open = currentOpenCompetence(s.today, card.closing_day);
+      const candidates = s.invoices
+        .filter((i) => i.card_id === card.id && invoiceOutstanding(i) > 0)
+        .sort((a, b) => a.competence.localeCompare(b.competence));
+      const target = candidates.find((i) => i.competence < open || i.closing_date <= s.today) ?? candidates.find((i) => i.competence === open) ?? null;
+      if (!target) return `A fatura do cartão ${card.name} não tem nada em aberto. 🎉`;
+      const outstanding = invoiceOutstanding(target);
+      const amount = intent.amountCents ?? outstanding;
+      if (amount > outstanding) return `A fatura de ${formatDate(target.due_date)} tem só ${formatMoney(outstanding)} em aberto. Mande o valor certo ou só “paguei a fatura do ${card.name}”.`;
+      const { error } = await admin.rpc("pay_invoice_for", {
+        p_uid: userId,
+        p_invoice_id: target.invoice_id,
+        p_account_id: intent.accountId,
+        p_amount_cents: amount,
+        p_paid_on: intent.date,
+        p_client_request_id: reqId,
+      });
+      if (error?.code === "23505") return duplicate;
+      if (error) return `Não consegui registrar: ${error.message}`;
+      const { data: tx } = await admin.from("transactions").select("id").eq("user_id", userId).eq("client_request_id", reqId).maybeSingle();
+      if (tx) await remember(admin, userId, "transactions", tx.id);
+      const left = outstanding - amount;
+      return `✅ Pagamento de ${formatMoney(amount)} da fatura ${card.name} (vence ${formatDate(target.due_date)}) saindo de ${acc(intent.accountId)}.\n${left > 0 ? `Ainda falta ${formatMoney(left)} nessa fatura.` : "Fatura quitada."} Pagamento não conta como novo gasto.${await freeMoneyLine(admin, userId)}`;
+    }
+    case "transfer": {
+      const { data, error } = await admin
+        .from("transactions")
+        .insert({
+          user_id: userId,
+          kind: "transfer",
+          occurred_on: intent.date,
+          amount_cents: intent.amountCents,
+          account_id: intent.fromId,
+          to_account_id: intent.toId,
+          description: intent.description,
+          client_request_id: reqId,
+        })
+        .select("id")
+        .single();
+      if (error?.code === "23505") return duplicate;
+      if (error) return `Não consegui registrar: ${error.message}`;
+      await remember(admin, userId, "transactions", data.id);
+      return `↔️ Transferência de ${formatMoney(intent.amountCents)}: ${acc(intent.fromId)} → ${acc(intent.toId)}${dateNote(intent.date)}\nNão conta como receita nem gasto.`;
+    }
     case "help":
       return HELP_TEXT;
     case "unknown":

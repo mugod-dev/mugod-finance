@@ -66,4 +66,39 @@ describe("robô do Telegram entende mensagens", () => {
     expect(p("/vincular a1b2c3d4e5")).toEqual({ type: "link", code: "A1B2C3D4E5" });
     expect(p("gastei no mercado")).toMatchObject({ type: "unknown" });
   });
+
+  it("pagar fatura não vira gasto", () => {
+    expect(p("paguei a fatura do nubank")).toMatchObject({ type: "pay_invoice", cardId: "c-nu", amountCents: null, accountId: "inter" });
+    expect(p("paguei 500 da fatura do nubank pelo inter")).toMatchObject({ type: "pay_invoice", cardId: "c-nu", amountCents: 50000, accountId: "inter" });
+    expect(p("pagar fatura inter 1.200,50 no mercado pago")).toMatchObject({ type: "pay_invoice", cardId: "c-inter", amountCents: 120050, accountId: "mp" });
+    expect(p("paguei a fatura")).toMatchObject({ type: "unknown" }); // dois cartões: pergunta qual
+  });
+  it("transferência entre contas", () => {
+    expect(p("transferi 200 do inter pro nubank")).toMatchObject({ type: "transfer", amountCents: 20000, fromId: "inter", toId: "nu" });
+    expect(p("transferi 50 pro mercado pago do nubank")).toMatchObject({ type: "transfer", fromId: "nu", toId: "mp" });
+    expect(p("passei 100 pro nubank")).toMatchObject({ type: "transfer", fromId: "inter", toId: "nu" });
+    expect(p("transferi 100")).toMatchObject({ type: "unknown" });
+  });
+  it("valores escritos de outros jeitos", () => {
+    expect(p("recebi 1 mil service xp")).toMatchObject({ type: "income", amountCents: 100000 });
+    expect(p("recebi 1,5 mil do drop")).toMatchObject({ type: "income", amountCents: 150000, sourceId: "drop" });
+    expect(p("recebi 2k youtube")).toMatchObject({ type: "income", amountCents: 200000, sourceId: "yt" });
+    expect(p("gastei 50 reais de gasolina")).toMatchObject({ type: "expense", amountCents: 5000, categoryId: "transp" });
+  });
+  it("débito e pix saem da conta, mesmo citando o nome do cartão", () => {
+    expect(p("gastei 80 no mercado no nubank no debito")).toMatchObject({ type: "expense", accountId: "nu" });
+    expect(p("paguei 30 no pix pelo inter")).toMatchObject({ type: "expense", accountId: "inter" });
+    expect(p("comprei 90 no credito nubank")).toMatchObject({ type: "card_purchase", cardId: "c-nu" });
+  });
+  it("comandos de consulta", () => {
+    expect(p("extrato")).toEqual({ type: "statement" });
+    expect(p("últimos")).toEqual({ type: "statement" });
+    expect(p("saldo")).toMatchObject({ type: "question" });
+    expect(p("resumo")).toMatchObject({ type: "question" });
+    expect(p("quanto é a fatura do nubank?")).toMatchObject({ type: "question" });
+  });
+  it("categoria pela primeira palavra do nome cadastrado", () => {
+    expect(p("gastei 40 em restaurantes")).toMatchObject({ categoryId: "rest" });
+    expect(p("gastei 40 no ifood")).toMatchObject({ categoryId: "rest" });
+  });
 });

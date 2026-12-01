@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { addCardAdjustment, deleteCardAdjustment, deleteCardPurchase, moveInstallment, payInvoice, saveCard } from "@/app/actions/cards";
+import { addCardAdjustment, deleteCardAdjustment, deleteCardPurchase, moveInstallment, payInvoice, saveCard, updateCardPurchase } from "@/app/actions/cards";
+import { deleteTransaction } from "@/app/actions/money";
 import { ActionForm } from "@/components/action-form";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { CheckField, MoneyField, SelectField, TextField } from "@/components/fields";
@@ -39,7 +40,7 @@ export function CardForm({ card }: { card?: Card }) {
 export function PayInvoiceForm({ invoiceId, outstanding, accounts, today, label }: { invoiceId: string; outstanding: number; accounts: { id: string; name: string }[]; today: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Sheet open={open} onOpenChange={setOpen} title={`Pagar ${label}`} description="Pagamento reduz caixa e dívida. Não é uma nova despesa." trigger={<Button variant="primary">Pagar</Button>}>
+    <Sheet open={open} onOpenChange={setOpen} title={`Pagar ${label}`} description="Pagamento reduz caixa e dívida. Não é uma nova despesa." trigger={<Button variant="primary">Pagar / marcar paga</Button>}>
       <ActionForm action={payInvoice} submitLabel="Registrar pagamento" onSuccess={() => setOpen(false)}>
         <input type="hidden" name="invoice_id" value={invoiceId} />
         <MoneyField name="amount" label="Valor pago" defaultValue={centsToInput(outstanding)} hint="Pode ser parcial; o restante continua em aberto. Juros só quando você lançar." />
@@ -82,27 +83,55 @@ export function AdjustmentForm({ invoiceId, purchases, today, label }: { invoice
   );
 }
 
-export function PurchaseActions({ purchaseId, installments, cardId }: { purchaseId: string; installments: { id: string; idx: number; competence: string }[]; cardId: string }) {
+export function PurchaseActions({
+  purchase,
+  installments,
+  cardId,
+  trigger,
+}: {
+  purchase: { id: string; total_cents: number; installments_count: number; purchased_on: string; description: string | null };
+  installments: { id: string; idx: number; competence: string }[];
+  cardId: string;
+  trigger?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
-    <Sheet open={open} onOpenChange={setOpen} title="Compra no cartão" trigger={<Button variant="ghost">Gerenciar</Button>}>
-      <div className="flex flex-col gap-5">
+    <Sheet open={open} onOpenChange={setOpen} title={purchase.description || "Compra no cartão"} trigger={trigger ?? <Button variant="ghost">Editar</Button>}>
+      <div className="flex flex-col gap-6">
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Corrigir a fatura de uma parcela</h3>
-          <ActionForm action={moveInstallment} submitLabel="Mover parcela" onSuccess={() => setOpen(false)}>
-            <input type="hidden" name="card_id" value={cardId} />
-            <SelectField name="installment_id" label="Parcela">
-              {installments.map((i) => (
-                <option key={i.id} value={i.id}>Parcela {i.idx} (fatura {i.competence.slice(5, 7)}/{i.competence.slice(0, 4)})</option>
-              ))}
-            </SelectField>
-            <TextField name="competence" label="Nova fatura (mês)" type="month" />
+          <h3 className="mb-2 text-sm font-semibold">Corrigir valor, parcelas ou data</h3>
+          <ActionForm action={updateCardPurchase} submitLabel="Salvar correção" onSuccess={() => setOpen(false)}>
+            <input type="hidden" name="id" value={purchase.id} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <MoneyField name="amount" label="Valor total" defaultValue={centsToInput(purchase.total_cents)} id={`pa-${purchase.id}`} />
+              <TextField name="installments" label="Parcelas" type="number" inputMode="numeric" min={1} max={48} defaultValue={purchase.installments_count} id={`pi-${purchase.id}`} />
+              <TextField name="purchased_on" label="Data da compra" type="date" defaultValue={purchase.purchased_on} id={`pd-${purchase.id}`} />
+              <TextField name="first_competence" label="Fatura da 1ª parcela (opcional)" type="month" id={`pf-${purchase.id}`} hint="Vazio = calcula pelo fechamento." />
+            </div>
           </ActionForm>
         </div>
-        <ConfirmDelete action={deleteCardPurchase} id={purchaseId} label="Excluir compra" warning="Remove a compra e todas as parcelas das faturas. Se alguma fatura já fechou, será pedida confirmação extra." onDone={() => setOpen(false)} />
+        {installments.length > 1 && (
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">Mover uma parcela para outra fatura</h3>
+            <ActionForm action={moveInstallment} submitLabel="Mover parcela" onSuccess={() => setOpen(false)}>
+              <input type="hidden" name="card_id" value={cardId} />
+              <SelectField name="installment_id" label="Parcela" id={`mi-${purchase.id}`}>
+                {installments.map((i) => (
+                  <option key={i.id} value={i.id}>Parcela {i.idx} (fatura {i.competence.slice(5, 7)}/{i.competence.slice(0, 4)})</option>
+                ))}
+              </SelectField>
+              <TextField name="competence" label="Nova fatura (mês)" type="month" id={`mc-${purchase.id}`} />
+            </ActionForm>
+          </div>
+        )}
+        <ConfirmDelete action={deleteCardPurchase} id={purchase.id} label="Excluir compra" warning="Remove a compra e todas as parcelas das faturas. Se alguma fatura já fechou, será pedida confirmação extra." onDone={() => setOpen(false)} />
       </div>
     </Sheet>
   );
+}
+
+export function DeletePayment({ id }: { id: string }) {
+  return <ConfirmDelete action={deleteTransaction} id={id} label="Desfazer" warning="Desfazer este pagamento? O valor volta para a conta e a fatura fica em aberto de novo." />;
 }
 
 export function DeleteAdjustment({ id }: { id: string }) {

@@ -8,7 +8,7 @@ export interface Purchase {
   category_id: string | null; source_id: string | null; classification: Classification; description: string | null;
 }
 export interface Adjustment {
-  id: string; invoice_id: string; kind: "refund" | "credit" | "interest" | "fee" | "opening"; amount_cents: number;
+  id: string; invoice_id: string; kind: "refund" | "credit" | "interest" | "fee" | "opening" | "adjust_up" | "adjust_down"; amount_cents: number;
   purchase_id: string | null; occurred_on: string; description: string | null; competence: string;
 }
 export interface SavingsConfig { id: string; account_id: string; cdi_percent: number | null; cdi_confirmed: boolean; scenario_annual_rate_bps: number | null }

@@ -55,6 +55,23 @@ PROJECT.md, BUSINESS_RULES.md, DATABASE.md, DESIGN.md e ROADMAP.md.
 - lint ✓ · typecheck ✓ · build ✓ · `npm test` ✓ **79 testes** (inclui parser do Telegram, segredo do webhook, campos
   editáveis e banco: vínculo, permissões e compra pelo robô) · Playwright ✓ **36** (desktop + mobile, modo demonstração).
 
-### Não verificado ainda
-- Robô do Telegram de ponta a ponta (depende do token do BotFather, da Secret key e do deploy).
-- Edição direto no campo gravando no Supabase real (testada no modo demo e nas regras; falta usar no site publicado).
+### Publicado e verificado em produção (2026-11-30)
+- Commit a196266 no GitHub → deploy Ready em mugod-finance.vercel.app; variáveis TELEGRAM_BOT_TOKEN e SUPABASE_SECRET_KEY
+  como Secret; /api/telegram recusa chamadas sem o segredo (401).
+- Usuário conectou o Telegram (@mugod_murillo_bot) pelo app e o robô respondeu.
+
+- Supabase Auth: cadastro público desligado (verificado: “Signups not allowed”) e visitante sem sessão recebe 401.
+
+### Pendências reais
+- Trocar o token do robô (/revoke no BotFather) se ainda não foi trocado, pois apareceu num print.
+- Edição direto no campo: confirmar no uso real do site (regras e modo demo testados).
+
+## 2026-12-01 — Fatura editável e robô mais esperto
+
+- Migration 0010: ajuste de conciliação da fatura (`adjust_up`/`adjust_down`, não conta como despesa), `set_invoice_total`,
+  `update_card_purchase` (troca as parcelas de forma atômica, protege fatura fechada e estornos) e `pay_invoice_for` (robô).
+- App: total da fatura editável no Painel e na página do cartão; compra no cartão editável (valor, parcelas, data, mover
+  parcela, excluir) direto do Painel; mudar fechamento/vencimento atualiza faturas abertas e futuras; desfazer pagamento na fatura.
+- Robô: “paguei a fatura do nubank” (antes virava gasto), transferências, “saldo”, “extrato”, “resumo”, “1 mil”/“2k”,
+  débito/pix saem da conta, mais palavras de categoria.
+- Verificação: lint ✓ · typecheck ✓ · build ✓ · 90 testes ✓ · Playwright 38 ✓.

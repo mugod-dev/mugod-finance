@@ -87,3 +87,15 @@ test("páginas privadas não vão para cache compartilhado", async ({ request })
   expect(res.headers()["cache-control"]).toContain("no-store");
   expect(res.headers()["x-frame-options"]).toBe("DENY");
 });
+
+test("fatura: total editável e compra abre para corrigir valor e parcelas", async ({ page }) => {
+  await page.goto("/cartoes/00000000-0000-4000-8000-0000000000d1");
+  await page.getByRole("button", { name: /Editar total da fatura/ }).first().click();
+  await expect(page.getByRole("textbox", { name: /total da fatura/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Editar", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Corrigir valor, parcelas ou data")).toBeVisible();
+  await expect(dialog.getByLabel("Parcelas")).toHaveValue("3");
+  await expect(dialog.getByRole("button", { name: "Excluir compra" })).toBeVisible();
+});

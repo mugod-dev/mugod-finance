@@ -75,5 +75,7 @@ describe("visão geral do Início", () => {
     expect(answer("posso comprar algo de R$ 500?", s, o)).toContain("Melhor não agora");
     expect(answer("qual meu patrimônio", s, o)).toContain("R$ 1.510,00");
     expect(answer("xyz", s, o)).toContain("Ainda não sei");
+    expect(answer("saldo", s, o)).toContain("Inter: R$\u00a0300,00");
+    expect(answer("resumo", s, o)).toContain("recebido R$\u00a01.000,00");
   });
 });
