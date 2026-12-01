@@ -6,6 +6,7 @@ import { getSnapshot } from "@/lib/data";
 import { CLASS_LABEL } from "@/lib/form-options";
 import { formatMoney } from "@/lib/finance/money";
 import { CategoryForm, DeleteAccountForm, PreferencesForm, SourceForm } from "./settings-forms";
+import { TelegramCard } from "./telegram-card";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -66,11 +67,19 @@ export default async function ConfiguracoesPage() {
           </div>
         </Card>
       </div>
+      <Card id="telegram">
+        <CardTitle>Telegram</CardTitle>
+        <TelegramCard
+          configured={!!process.env.TELEGRAM_BOT_TOKEN && !!process.env.SUPABASE_SECRET_KEY}
+          linked={(s.settings as { telegram_chat_id?: number | null }).telegram_chat_id != null}
+        />
+      </Card>
       <Card>
         <CardTitle>Privacidade</CardTitle>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
           <li>Seus dados ficam no seu projeto Supabase, protegidos por Row Level Security: cada usuário só acessa as próprias linhas.</li>
-          <li>Nenhum dado financeiro é enviado a terceiros. O assistente usa regras locais.</li>
+          <li>Nenhum dado financeiro é enviado a terceiros automaticamente. O assistente usa regras locais.</li>
+          <li>Se você conectar o Telegram, as mensagens que você manda e as respostas do robô (com valores) passam pelos servidores do Telegram.</li>
           <li>O app não guarda número de cartão, CVV nem senhas de banco, e não se conecta a bancos.</li>
           <li>Nada privado é salvo no cache do navegador para uso offline.</li>
         </ul>

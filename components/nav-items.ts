@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 export const NAV = [
-  { href: "/", label: "Início", icon: Home },
+  { href: "/", label: "Painel", icon: Home },
   { href: "/extrato", label: "Extrato", icon: List },
   { href: "/receitas", label: "Receitas", icon: TrendingUp },
   { href: "/contas", label: "Contas", icon: Landmark },

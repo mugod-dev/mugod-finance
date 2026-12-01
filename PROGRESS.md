@@ -40,3 +40,21 @@ PROJECT.md, BUSINESS_RULES.md, DATABASE.md, DESIGN.md e ROADMAP.md.
 - **Fluxo E2E autenticado** (`e2e/auth-flow.spec.ts`) escrito, mas pulado: precisa de Supabase de teste + usuário de teste.
 - **Deploy**: código ainda não publicado no GitHub/Vercel (aguardando autorização). `vercel.json` força Next.js.
 - Opcionais não implementados (sem fingir): notificações push, IA externa, XLSX, multimoeda, Open Finance.
+
+## 2026-11-30 — Painel editável e robô do Telegram
+
+- **Painel novo** (página inicial): tudo numa tela — dinheiro livre, contas, cartões, metas e caixinha, receitas por fonte,
+  gastos por categoria, lançamentos do mês, orçamento, próximas contas e gráfico de 6 meses. Os campos são editáveis com
+  um clique (Enter salva, Esc cancela) por uma ação única com lista fechada de campos permitidos (`lib/inline.ts`).
+  Editar saldo de conta gera um ajuste explícito (não altera o histórico).
+- **Telegram**: migration 0009 (vínculo por código, `create_card_purchase_for` para o servidor do robô, colunas do Telegram
+  protegidas contra escrita direta), parser em `lib/telegram/parse.ts`, webhook `/api/telegram`, botão em Configurações.
+- Correção: página alargava no celular com a janela “Adicionar” aberta (`overflow-x: clip` + cabeçalhos que quebram linha).
+
+### Verificação executada
+- lint ✓ · typecheck ✓ · build ✓ · `npm test` ✓ **79 testes** (inclui parser do Telegram, segredo do webhook, campos
+  editáveis e banco: vínculo, permissões e compra pelo robô) · Playwright ✓ **36** (desktop + mobile, modo demonstração).
+
+### Não verificado ainda
+- Robô do Telegram de ponta a ponta (depende do token do BotFather, da Secret key e do deploy).
+- Edição direto no campo gravando no Supabase real (testada no modo demo e nas regras; falta usar no site publicado).

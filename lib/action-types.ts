@@ -13,6 +13,7 @@ export interface ActionResult {
     fromAccountId: string;
   };
   successCount?: number;
+  data?: Record<string, string>;
 }
 
 export type Action = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;

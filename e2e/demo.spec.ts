@@ -17,12 +17,31 @@ const PAGES: [string, string][] = [
   ["/configuracoes", "Configurações"],
 ];
 
-test("início mostra dinheiro livre e o aviso de demonstração", async ({ page }) => {
+test("painel mostra tudo numa tela e o aviso de demonstração", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Modo demonstração local")).toBeVisible();
-  await expect(page.getByText(/Dinheiro livre até/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Recebi dinheiro" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Painel" })).toBeVisible();
+  await expect(page.getByText(/Dinheiro livre até/i)).toBeVisible();
+  for (const section of ["Contas", "Cartões", "Metas e caixinha", "Receitas por fonte", "Para onde foi o dinheiro", "Próximas contas"]) {
+    await expect(page.getByRole("region", { name: section, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("region", { name: /Lançamentos de/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("campo editável vira input, salva com Enter e mostra o retorno", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Editar saldo de Conta Demo A" });
+  await button.click();
+  const input = page.getByRole("textbox", { name: "saldo de Conta Demo A" });
+  await expect(input).toBeFocused();
+  await input.fill("1.500,00");
+  await input.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Modo demonstração: nada é salvo." })).toBeVisible();
+  await input.press("Escape");
+  await expect(page.getByRole("button", { name: "Editar saldo de Conta Demo A" })).toBeVisible();
 });
 
 for (const [path, title] of PAGES) {
@@ -39,7 +58,7 @@ for (const [path, title] of PAGES) {
 
 test("formulário rápido abre, troca para cartão e não salva no modo demo", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Registrar gasto" }).click();
+  await page.getByRole("button", { name: "Gasto", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Valor", { exact: true }).fill("300,00");

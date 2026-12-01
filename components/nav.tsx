@@ -17,7 +17,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const openQuickAdd = useQuickAdd();
   return (
-    <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 lg:flex">
+    <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface/60 px-3 py-5 lg:flex">
       <Link href="/" className="mb-5 flex items-center gap-2 px-2 text-lg font-semibold">
         <span className="grid size-8 place-items-center rounded-lg bg-pos font-bold text-on-accent">M</span>
         Mugod Finance
@@ -31,7 +31,12 @@ export function Sidebar() {
             key={href}
             href={href}
             aria-current={isActive(pathname, href) ? "page" : undefined}
-            className={cn("flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm", isActive(pathname, href) ? "bg-surface-2 font-semibold text-fg" : "text-muted hover:text-fg")}
+            className={cn(
+              "relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm transition",
+              isActive(pathname, href)
+                ? "bg-surface-2 font-semibold text-fg before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-pos"
+                : "text-muted hover:bg-surface-2/60 hover:text-fg",
+            )}
           >
             <Icon className="size-5" aria-hidden />
             {label}
@@ -46,7 +51,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const openQuickAdd = useQuickAdd();
   const items = [
-    { href: "/", label: "Início", icon: Home },
+    { href: "/", label: "Painel", icon: Home },
     { href: "/extrato", label: "Extrato", icon: List },
     null,
     { href: "/cartoes", label: "Cartões", icon: CreditCard },

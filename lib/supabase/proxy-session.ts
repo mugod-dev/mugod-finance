@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+const PUBLIC_PATHS = ["/login", "/auth", "/api/telegram"];
 
 /** Renova a sessão em todo request e manda para /login quem não está autenticado. */
 export async function updateSession(request: NextRequest) {

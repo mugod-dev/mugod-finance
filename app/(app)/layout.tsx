@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       <div className="flex min-h-dvh">
         <Sidebar />
-        <main className="safe-top mx-auto w-full max-w-5xl px-4 pt-5 pb-28 lg:px-8 lg:pb-10">{children}</main>
+        <main className="safe-top mx-auto w-full max-w-[1440px] min-w-0 px-4 pt-5 pb-28 lg:px-8 lg:pb-10">{children}</main>
       </div>
       <BottomNav />
     </QuickAddProvider>

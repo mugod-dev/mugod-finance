@@ -61,35 +61,50 @@ export async function ensureOccurrences(supabase: SupabaseClient, userId: string
 export const getSnapshot = cache(async (): Promise<Snapshot> => {
   if (isDemo()) return demoSnapshot();
   const { supabase, user } = await getSession();
+  const snapshot = await loadSnapshot(supabase, { id: user.id, email: user.email ?? null }, { ensureOccurrences: true });
+  if (!snapshot) redirect("/configurar");
+  return snapshot;
+});
+
+/**
+ * Carrega todos os dados de UM usuário. Toda consulta filtra por user_id explicitamente,
+ * então é segura também com o cliente de servidor do robô (que não passa pelo RLS).
+ * Retorna null se a configuração inicial não foi concluída.
+ */
+export async function loadSnapshot(
+  supabase: SupabaseClient,
+  user: { id: string; email: string | null },
+  opts: { ensureOccurrences?: boolean } = {},
+): Promise<Snapshot | null> {
   const today = todayISO();
 
-  const { data: settingsRow, error: settingsError } = await supabase.from("settings").select("*").maybeSingle();
+  const { data: settingsRow, error: settingsError } = await supabase.from("settings").select("*").eq("user_id", user.id).maybeSingle();
   if (settingsError) throw new Error(settingsError.message);
-  if (!settingsRow || !settingsRow.onboarded_at) redirect("/configurar");
+  if (!settingsRow || !settingsRow.onboarded_at) return null;
 
-  const rulesRaw = await fetchAll<Rule>((f, t) => supabase.from("recurring_rules").select("*").order("created_at").range(f, t));
+  const rulesRaw = await fetchAll<Rule>((f, t) => supabase.from("recurring_rules").select("*").eq("user_id", user.id).order("created_at").range(f, t));
   const rules = rulesRaw.map((r) => cents(r as unknown as Record<string, unknown>, ["amount_cents"]) as unknown as Rule);
-  await ensureOccurrences(supabase, user.id, rules, today);
+  if (opts.ensureOccurrences) await ensureOccurrences(supabase, user.id, rules, today);
 
   const [accountsRaw, categories, sources, cardsRaw, invoicesRaw, txRaw, purchasesRaw, installmentsRaw, adjustmentsRaw, savingsConfig, goals, budgets, occurrencesRaw, reviews, weeklyReviews, dismissedRaw, payments] =
     await Promise.all([
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("accounts").select("*").order("sort_order").order("created_at").range(f, t)),
-      fetchAll<Snapshot["categories"][number]>((f, t) => supabase.from("categories").select("*").order("name").range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("income_sources").select("*").order("created_at").range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("cards").select("*").order("created_at").range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("invoice_totals").select("*").order("competence").range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("transactions").select("*").order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("card_purchases").select("*").order("purchased_on", { ascending: false }).range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("installments").select("id, purchase_id, idx, amount_cents, competence, invoice_id").range(f, t)),
-      fetchAll<Record<string, unknown>>((f, t) => supabase.from("card_adjustments").select("*, invoices(competence)").range(f, t)),
-      fetchAll<Snapshot["savingsConfig"][number]>((f, t) => supabase.from("savings_config").select("*").range(f, t)),
-      fetchAll<Snapshot["goals"][number]>((f, t) => supabase.from("goals").select("*").order("created_at").range(f, t)),
-      fetchAll<Snapshot["budgets"][number]>((f, t) => supabase.from("budgets").select("*").range(f, t)),
-      fetchAll<Occurrence>((f, t) => supabase.from("occurrences").select("*").order("due_on").range(f, t)),
-      fetchAll<Snapshot["reviews"][number]>((f, t) => supabase.from("purchase_reviews").select("*").order("created_at", { ascending: false }).range(f, t)),
-      fetchAll<Snapshot["weeklyReviews"][number]>((f, t) => supabase.from("weekly_reviews").select("*").order("week_start", { ascending: false }).range(f, t)),
-      fetchAll<{ kind: string; ref_key: string }>((f, t) => supabase.from("notifications").select("kind, ref_key").range(f, t)),
-      fetchAll<{ invoice_id: string; transaction_id: string }>((f, t) => supabase.from("invoice_payments").select("invoice_id, transaction_id").range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("accounts").select("*").eq("user_id", user.id).order("sort_order").order("created_at").range(f, t)),
+      fetchAll<Snapshot["categories"][number]>((f, t) => supabase.from("categories").select("*").eq("user_id", user.id).order("name").range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("income_sources").select("*").eq("user_id", user.id).order("created_at").range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("cards").select("*").eq("user_id", user.id).order("created_at").range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("invoice_totals").select("*").eq("user_id", user.id).order("competence").range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("transactions").select("*").eq("user_id", user.id).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("card_purchases").select("*").eq("user_id", user.id).order("purchased_on", { ascending: false }).range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("installments").select("id, purchase_id, idx, amount_cents, competence, invoice_id").eq("user_id", user.id).range(f, t)),
+      fetchAll<Record<string, unknown>>((f, t) => supabase.from("card_adjustments").select("*, invoices(competence)").eq("user_id", user.id).range(f, t)),
+      fetchAll<Snapshot["savingsConfig"][number]>((f, t) => supabase.from("savings_config").select("*").eq("user_id", user.id).range(f, t)),
+      fetchAll<Snapshot["goals"][number]>((f, t) => supabase.from("goals").select("*").eq("user_id", user.id).order("created_at").range(f, t)),
+      fetchAll<Snapshot["budgets"][number]>((f, t) => supabase.from("budgets").select("*").eq("user_id", user.id).range(f, t)),
+      fetchAll<Occurrence>((f, t) => supabase.from("occurrences").select("*").eq("user_id", user.id).order("due_on").range(f, t)),
+      fetchAll<Snapshot["reviews"][number]>((f, t) => supabase.from("purchase_reviews").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).range(f, t)),
+      fetchAll<Snapshot["weeklyReviews"][number]>((f, t) => supabase.from("weekly_reviews").select("*").eq("user_id", user.id).order("week_start", { ascending: false }).range(f, t)),
+      fetchAll<{ kind: string; ref_key: string }>((f, t) => supabase.from("notifications").select("kind, ref_key").eq("user_id", user.id).range(f, t)),
+      fetchAll<{ invoice_id: string; transaction_id: string }>((f, t) => supabase.from("invoice_payments").select("invoice_id, transaction_id").eq("user_id", user.id).range(f, t)),
     ]);
 
   const accounts = accountsRaw.map((a) => cents(a, ["opening_balance_cents"]) as unknown as Account);
@@ -154,4 +169,4 @@ export const getSnapshot = cache(async (): Promise<Snapshot> => {
     payments,
     dismissed: new Set(dismissedRaw.map((d) => `${d.kind}:${d.ref_key}`)),
   };
-});
+}

@@ -69,6 +69,22 @@ vencimento são sempre informados por você.
 
 Nunca coloque a service role no app nem na Vercel.
 
+## Robô do Telegram (opcional)
+
+Registre gastos e receitas por mensagem (“gastei 50 no mercado”, “comprei fone 300 em 3x no cartão nubank”,
+“recebi 1000 service xp”, “guardei 200 na caixinha”, “quanto posso gastar hoje?”, “desfazer”).
+As mensagens são entendidas por regras locais (sem IA externa).
+
+1. No Telegram, fale com **@BotFather** → `/newbot` → escolha nome e usuário → copie o **token**.
+2. Supabase → Project Settings → API Keys → copie a **Secret key** (`sb_secret_...`).
+3. Vercel → Settings → Environment Variables, tipo **Secret**: `TELEGRAM_BOT_TOKEN` e `SUPABASE_SECRET_KEY`. Faça um novo deploy.
+4. Aplique a migration `supabase/migrations/20261130000009_telegram.sql` no SQL Editor (se o banco já tinha as 8 primeiras).
+5. No app: Configurações → Telegram → **Conectar Telegram** → “Abrir no Telegram” → Iniciar.
+
+Segurança: o endereço `/api/telegram` só aceita chamadas com o segredo derivado do token; o robô só atende chats
+vinculados por código temporário gerado dentro do app logado; a chave secreta do Supabase fica só no servidor e todas as
+consultas do robô filtram pelo usuário do chat. Mensagens e respostas passam pelos servidores do Telegram.
+
 ## Testes
 
 ```bash

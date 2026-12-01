@@ -11,7 +11,7 @@ test.skip(!email || !password, "Defina E2E_EMAIL e E2E_PASSWORD de um usuário d
 test.describe.configure({ mode: "serial" });
 
 async function money(page: Page, label: string) {
-  return (await page.getByText(label, { exact: true }).locator("xpath=following-sibling::p[1]").textContent())?.trim();
+  return (await page.getByText(label, { exact: true }).locator("xpath=following-sibling::p[1]").first().textContent())?.trim();
 }
 
 test("receita, despesa, compra parcelada, pagamento, aporte e persistência após recarregar", async ({ page }, info) => {
@@ -76,11 +76,10 @@ test("receita, despesa, compra parcelada, pagamento, aporte e persistência apó
   await page.goto("/");
   await page.reload();
   // 1000 - 100 (despesa) - 500 (aporte) - 100 (pagamento da fatura) = 300 de saldo líquido
-  expect(await money(page, "Saldo líquido")).toBe("R$ 300,00");
+  expect(await money(page, "Saldo nas contas")).toBe("R$ 300,00");
   expect(await money(page, "Recebido no mês")).toBe("R$ 1.000,00");
   // Patrimônio: 300 em conta + 500 na caixinha - 200 de dívida restante no cartão = 600
-  expect(await money(page, "Patrimônio líquido")).toBe("R$ 600,00");
-  await expect(page.getByText("Mínima R$ 500,00")).toBeVisible();
+  expect(await money(page, "Patrimônio")).toBe("R$ 600,00");
 });
 
 test("dados persistem e aparecem no celular", async ({ page }, info) => {
@@ -90,5 +89,5 @@ test("dados persistem e aparecem no celular", async ({ page }, info) => {
   await page.getByLabel("Senha").fill(password!);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/$/);
-  expect(await money(page, "Saldo líquido")).toBe("R$ 300,00");
+  expect(await money(page, "Saldo nas contas")).toBe("R$ 300,00");
 });

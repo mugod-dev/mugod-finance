@@ -53,6 +53,11 @@ body {
   color: var(--fg);
 }
 
+/* Nada pode alargar a página no celular (tabelas largas rolam dentro do próprio quadro). */
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
